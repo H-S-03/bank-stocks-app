@@ -1,0 +1,8 @@
+streamlit>=1.50
+pandas
+numpy
+scipy>=1.9
+plotly
+matplotlib
+statsmodels>=0.14
+scikit-learn>=1.3
