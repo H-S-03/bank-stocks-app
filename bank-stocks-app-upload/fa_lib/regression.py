@@ -144,9 +144,13 @@ def diagnostics(res, X):
     return t
 
 
-def lobo_rmse(d, dep, cols, fe=False, lag=False):
-    """Leave-one-bank-out prediction error vs a mean-only baseline (bank FE cannot be used for an unseen bank)."""
+def lobo_rmse(d, dep, cols, fe=False, lag=False, rows=None):
+    """Leave-one-bank-out prediction error vs a mean-only baseline (bank FE cannot be used for an unseen bank).
+    rows: optional index of the estimation sample, so the check uses the same observations as the model."""
     x, X, y = design(d, dep, cols, lag=lag, fe=False)
+    if rows is not None:
+        m = x.index.isin(rows)
+        x, X, y = x[m], X[m], y[m]
     err, base = [], []
     for b in x["Bank"].unique():
         tr, te = x["Bank"] != b, x["Bank"] == b

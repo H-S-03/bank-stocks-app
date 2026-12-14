@@ -9,6 +9,11 @@ from .ui import BANK_COLORS, GREY, chart, insight, page_header
 from .views_allbanks import sample_picker
 
 UNIT = {"ROA": "pp of ROA", "ROE": "pp of ROE", "NIM": "pp of NIM"}
+# sign that standard banking theory expects (+1 / -1); 0 or missing = either sign is defensible
+_ALL = lambda s: {"ROA": s, "ROE": s, "NIM": s}
+EXPECTED = {"GNPA": _ALL(-1), "NNPA": _ALL(-1), "Cost-to-Income": _ALL(-1), "Fraud amount / assets": _ALL(-1),
+            "CRAR": {"ROA": 1, "ROE": 0, "NIM": 1}, "CET1": {"ROA": 1, "ROE": 0, "NIM": 1},
+            "Loan-to-Deposit": _ALL(1), "Advances growth": _ALL(1)}
 SIGN_TXT = {
     "GNPA": ("higher bad loans eat into profit through provisions", "unexpected: check for reverse causality or collinearity"),
     "NNPA": ("unprovided bad loans depress earnings", "unexpected sign"),
@@ -42,12 +47,16 @@ def _run(ann, dep, cands, method, alpha, vif_lim, lag, fe, cov, winsor):
     if not cols:
         cols = [max(keep, key=lambda c: abs(np.corrcoef(X[c], y)[0, 1]))]
         log.append("No variable survived; kept the single most correlated one.")
+    # estimate the final model on the SAME observations used for selection; otherwise rows that were dropped only because an
+    # unselected candidate was missing would re-enter and can change the p-values of the selected variables
     x2, X2, y2 = rg.design(d, dep, cols, lag=lag, fe=fe)
+    same = x2.index.isin(x.index)
+    x2, X2, y2 = x2[same], X2[same], y2[same]
     res = rg.fit(y2, X2, cov, x2["Bank"])
     std = rg.standardised(res, X2, y2)
     diag = rg.diagnostics(res, X2)
     vif_final = rg.vif(X2[cols]) if len(cols) > 1 else pd.Series([1.0], index=cols)
-    lobo = rg.lobo_rmse(d, dep, cols, lag=lag)
+    lobo = rg.lobo_rmse(d, dep, cols, lag=lag, rows=x.index)
     tab = pd.DataFrame({"Coefficient": res.params, "Std. error": res.bse, "t": res.tvalues, "p-value": res.pvalues})
     fitted = pd.DataFrame({"Bank": x2["Bank"], "FY": x2["FY_End"], "Actual": y2, "Fitted": res.fittedvalues})
     stats = {"n": int(res.nobs), "R2": res.rsquared, "Adj R2": res.rsquared_adj, "F p": float(res.f_pvalue) if res.f_pvalue is not None else np.nan,
@@ -88,18 +97,41 @@ def render(ctx):
     # ---------- comparison across the three models
     st.subheader("Selected variables in the three models")
     grid = pd.DataFrame("", index=cands, columns=rg.DEPENDENTS)
+    tone = pd.DataFrame("", index=cands, columns=rg.DEPENDENTS)
     for dep, r in results.items():
         for c in r["cols"]:
             p = r["tab"].loc[c, "p-value"]
-            sgn = "+" if r["tab"].loc[c, "Coefficient"] > 0 else "−"
-            grid.loc[c, dep] = f"{sgn} {'***' if p < .01 else '**' if p < .05 else '*' if p < .1 else ''}"
+            b = r["std"].loc[c, "Std. beta"]
+            stars = "***" if p < .01 else "**" if p < .05 else "*" if p < .1 else ""
+            grid.loc[c, dep] = f"{b:+.2f} {stars}".replace("-", "−").strip()
+            exp = EXPECTED.get(c, {}).get(dep, 0)
+            kind = "neutral" if exp == 0 else ("expected" if np.sign(b) == exp else "unexpected")
+            tone.loc[c, dep] = f"{kind}|{len(stars)}"
         for c in cands:
             if c not in r["screened"]:
                 grid.loc[c, dep] = "VIF-dropped"
-    st.dataframe(grid.style.map(lambda v: "background-color:rgba(34,197,94,0.30)" if v.startswith("+") else
-                                ("background-color:rgba(239,68,68,0.30)" if v.startswith("−") else ("color:#64748b" if v else ""))),
-                 width="stretch")
-    st.caption("\\+ / − = sign of the selected coefficient; \\*\\*\\* p<0.01, \\*\\* p<0.05, \\* p<0.10. Blank = not selected.")
+    used = [c for c in cands if any(grid.loc[c, d] not in ("", "VIF-dropped") for d in rg.DEPENDENTS)]
+    order = used + [c for c in cands if c not in used]
+    grid, tone = grid.loc[order], tone.loc[order]
+    grid.index = [c if c in used else f"{c} (not selected)" for c in order]
+    tone.index = grid.index
+    base = {"expected": (34, 197, 94), "unexpected": (234, 179, 8), "neutral": (51, 140, 237)}
+
+    def _style(col):
+        out = []
+        for v, t in zip(col, tone[col.name]):
+            if not t:
+                out.append("color:#64748b" if v else "")
+                continue
+            k, n = t.split("|")
+            r_, g_, b_ = base[k]
+            out.append(f"background-color:rgba({r_},{g_},{b_},{[0.12, 0.25, 0.38, 0.55][int(n)]});font-weight:{600 if int(n) else 400}")
+        return out
+    st.dataframe(grid.style.apply(_style, axis=0), width="stretch", height=38 + 35 * len(grid))
+    st.caption("Number = standardised coefficient (change in the ratio, in standard deviations, for a 1-SD higher indicator); "
+               "\\*\\*\\* p<0.01, \\*\\* p<0.05, \\* p<0.10. **Green** = sign economic theory expects, **amber** = "
+               "unexpected sign, **blue** = theory allows either sign. Darker = more significant. Blank = not selected; "
+               "VIF-dropped = removed before selection for multicollinearity.")
     summ = pd.DataFrame({dep: r["stats"] for dep, r in results.items()}).T
     fig = go.Figure()
     fig.add_bar(x=summ.index, y=summ["Adj R2"], name="Adjusted R² (in-sample)", marker_color="#e5484d")
