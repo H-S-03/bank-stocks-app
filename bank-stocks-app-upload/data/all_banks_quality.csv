@@ -45,13 +45,18 @@ Equitas Small Finance Bank,FY2024-25,Fraud Amount,Text value set to missing,N/A 
 Equitas Small Finance Bank,FY2025-26,Fraud Amount,Text value set to missing,N/A – not located
 Citibank (India),all years,"ROA, ROE, NIM, Cost-to-Income, GNPA, NNPA, CRAR, CET1, Loan-to-Deposit, LCR, Return_Avg, Vol_Avg",Converted from percent to fraction (divided by 100),median ROA in file 2.34
 Karur Vysya Bank,all years,"ROA, ROE, NIM, Cost-to-Income, GNPA, NNPA, CRAR, CET1, Loan-to-Deposit, LCR, Return_Avg, Vol_Avg",Converted from percent to fraction (divided by 100),median ROA in file 0.94
+Karur Vysya Bank,all years,Total Assets / Deposits / Advances / Net Profit / Market Cap,Multiplied by 10 (unit error),"published FY2025-26 net profit Rs 2,510.33 cr; file had 251.03"
+Karur Vysya Bank,FY2025-26,GNPA,Corrected 0.65% → 0.75%,published Q4 FY26 results
 Six project banks,all years,all,Taken from the verified Part A file instead of the combined file,combined file has uncorrected IDBI/AU market cap and daily volatility
 AU Small Finance Bank,FY2016-17,row,Excluded from models (kept in tables),NBFC year (Part A rule)
 Equitas Small Finance Bank,FY2016-17,row,Excluded from models (kept in tables),SFB transition year (banking operations began in FY2016-17)
 Ujjivan Small Finance Bank,FY2016-17,row,Excluded from models (kept in tables),SFB transition year (deposits Rs 206 cr; loan-to-deposit 30.9x)
-Karur Vysya Bank,all years,Total Assets / Deposits / Net Profit / Market Cap,FLAG: amounts look about 10x smaller than the bank's published balance sheet; verify units with Group 7,
 Karur Vysya Bank,FY2019-21,Return_Avg / Vol_Avg,"FLAG: very large stock moves (-72%, +175%; volatility 92%)",verify
 Jammu & Kashmir Bank,FY2017-19,Vol_Avg,FLAG: volatility above 120% a year,verify
 Citibank (India),all years,Market Cap / Return / Volatility / P/B,Unlisted in India: no stock-market data,
 Citibank (India),FY2022-23,ROE,FLAG: ROE 38.6% (one-year spike),verify
+Citibank (India),FY2022-23,ROA,FLAG: ROA 1.92% but net profit / assets is about 6%,verify
+Karnataka Bank,FY2023-24,CET1,FLAG: CET1 19.17% above CRAR 18.00% (not possible),verify
+Karnataka Bank,FY2017-18,Loan-to-Deposit,FLAG: 75.2% but advances / deposits is 57.0%,verify
+Karur Vysya Bank,FY2017-18,NNPA,FLAG: NNPA 4.16% above GNPA 3.23% (not possible),verify
 Ujjivan Small Finance Bank,FY2017-19,Loan-to-Deposit,FLAG: above 1.4x in early SFB years,early deposit base

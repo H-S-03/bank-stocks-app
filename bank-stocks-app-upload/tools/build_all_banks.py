@@ -45,6 +45,15 @@ def build():
             raw.loc[raw["Bank"] == b, RATIOS] = g[RATIOS] / 100
             log.append((b, "all years", ", ".join(RATIOS), "Converted from percent to fraction (divided by 100)",
                         f"median ROA in file {g['ROA'].median():.2f}"))
+    # Karur Vysya: the group entered amounts in units 10x too small (published FY26 net profit Rs 2,510.33 cr vs 251.03 in file)
+    kvb = raw["Bank"] == "Karur Vysya Bank"
+    for c in ["Total Assets", "Total Deposits", "Gross Advances", "Net Profit", "MarketCap"]:
+        raw.loc[kvb, c] = raw.loc[kvb, c] * 10
+    log.append(("Karur Vysya Bank", "all years", "Total Assets / Deposits / Advances / Net Profit / Market Cap",
+                "Multiplied by 10 (unit error)", "published FY2025-26 net profit Rs 2,510.33 cr; file had 251.03"))
+    m26 = kvb & (raw["Fiscal Year"] == "FY2025-26")
+    raw.loc[m26, "GNPA"] = 0.75 if raw.loc[m26, "GNPA"].iloc[0] > 0.2 else 0.0075
+    log.append(("Karur Vysya Bank", "FY2025-26", "GNPA", "Corrected 0.65% → 0.75%", "published Q4 FY26 results"))
     other = raw[~raw["Bank"].isin(PROJECT)].copy()
     pa = pd.read_csv(PARTA)
     keep = ["Bank", "Fiscal Year", "FY_End"] + list(MAP.values()) + ["Return_LN", "Vol_LN"]
@@ -66,12 +75,14 @@ def build():
         d.loc[m, "Exclude from models"] = True
         log.append((b, f"FY{fy - 1}-{str(fy)[-2:]}", "row", "Excluded from models (kept in tables)", why))
     # flags only (values left as supplied)
-    flags = [("Karur Vysya Bank", "all years", "Total Assets / Deposits / Net Profit / Market Cap",
-              "FLAG: amounts look about 10x smaller than the bank's published balance sheet; verify units with Group 7", ""),
-             ("Karur Vysya Bank", "FY2019-21", "Return_Avg / Vol_Avg", "FLAG: very large stock moves (-72%, +175%; volatility 92%)", "verify"),
+    flags = [             ("Karur Vysya Bank", "FY2019-21", "Return_Avg / Vol_Avg", "FLAG: very large stock moves (-72%, +175%; volatility 92%)", "verify"),
              ("Jammu & Kashmir Bank", "FY2017-19", "Vol_Avg", "FLAG: volatility above 120% a year", "verify"),
              ("Citibank (India)", "all years", "Market Cap / Return / Volatility / P/B", "Unlisted in India: no stock-market data", ""),
              ("Citibank (India)", "FY2022-23", "ROE", "FLAG: ROE 38.6% (one-year spike)", "verify"),
+             ("Citibank (India)", "FY2022-23", "ROA", "FLAG: ROA 1.92% but net profit / assets is about 6%", "verify"),
+             ("Karnataka Bank", "FY2023-24", "CET1", "FLAG: CET1 19.17% above CRAR 18.00% (not possible)", "verify"),
+             ("Karnataka Bank", "FY2017-18", "Loan-to-Deposit", "FLAG: 75.2% but advances / deposits is 57.0%", "verify"),
+             ("Karur Vysya Bank", "FY2017-18", "NNPA", "FLAG: NNPA 4.16% above GNPA 3.23% (not possible)", "verify"),
              ("Ujjivan Small Finance Bank", "FY2017-19", "Loan-to-Deposit", "FLAG: above 1.4x in early SFB years", "early deposit base")]
     log += flags
     # 0/1 outcomes rebuilt on the 14-bank pool (same method as Part A)

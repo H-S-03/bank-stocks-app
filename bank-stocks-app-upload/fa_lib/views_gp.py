@@ -226,7 +226,7 @@ def render(ctx):
         fig.add_trace(go.Scatterpolar(r=[1] * 6, theta=list(achn.columns) + [achn.columns[0]], name="Target = 1.0",
                                       line=dict(color="#f1f5f9", dash="dash")))
         fig.update_layout(title="Goal attainment (1.0 = target met; outside the dashed ring = better than target)", height=520,
-                          polar=dict(radialaxis=dict(range=[0, 1.6])))
+                          polar=dict(radialaxis=dict(range=[0, 1.6], angle=90, tickangle=90, tickvals=[0.5, 1, 1.5], tickfont=dict(size=10))))
         short = (1 - achn.clip(upper=1)).mean(axis=1).sort_values()
         chart(fig, ["Each axis is scaled so that 1.0 is the target (for 'lower is better' goals, target ÷ achieved).",
                     "Average shortfall below target across the five goals: " + ", ".join(f"{k} {v:.1%}" for k, v in short.items()) +

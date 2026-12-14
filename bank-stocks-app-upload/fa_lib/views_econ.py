@@ -69,15 +69,22 @@ def render(ctx):
         cnt = t["Order of integration"].value_counts()
         lab = t.index.str.replace("ln price: ", "").str.replace("ln ", "")
         fig = go.Figure(go.Bar(x=lab, y=t["Level ADF p"], name="Level", marker_color=GREY))
-        fig.add_bar(x=lab, y=t["1st diff ADF p"], name="First difference", marker_color="#e5484d")
-        fig.add_hline(y=0.05, line_dash="dash", annotation_text="5% significance", annotation_position="top left")
+        d1 = t["1st diff ADF p"]
+        all_tiny = bool((d1 < 0.001).all())
+        fig.add_bar(x=lab, y=d1, marker_color="#e5484d",
+                    name="First difference (every p < 0.001, so the bars are almost invisible)" if all_tiny else "First difference",
+                    text=None if all_tiny else ["< 0.001" if v < 0.001 else f"{v:.3f}" for v in d1], textposition="outside",
+                    textfont=dict(color="#fca5a5", size=11), cliponaxis=False)
+        fig.add_hline(y=0.05, line_dash="dash", annotation_text="5% significance", annotation_position="top right")
         fig.update_layout(barmode="group", title=f"ADF p-values: levels vs first differences ({freq.lower()})",
                           yaxis_title="ADF p-value", xaxis_tickangle=-25, height=600,
-                          margin=dict(b=190), legend=dict(y=1.08, yanchor="bottom"))
+                          margin=dict(b=190), yaxis_range=[0, 1.05])
         i2 = int((adf["Order of integration"].str.contains("I\\(2")).sum())
         chart(fig, [
             f"{cnt.get('I(1)', 0)} of {len(t)} series shown are **I(1)**: they wander in levels (high ADF p-value, grey) but "
             f"their changes are stationary (red bars far below 5%). {cnt.get('I(0)', 0)} are **I(0)** (stationary in levels).",
+            "The red first-difference bars are close to zero (p-values far below 5%), which is exactly what "
+            "stationary returns look like.",
             "Bank prices behaving like a random walk is what weak-form market efficiency predicts: yesterday's price level "
             "does not pull today's price back to a fixed mean.",
             (lambda v: f"Log trading volume is I(0) for {int((v == 'I(0)').sum())} of {len(v)} banks: activity spikes around news and then "
@@ -203,7 +210,11 @@ def render(ctx):
             st.dataframe(sr_only.style.format("{:.4f}").map(lambda v: "background-color:rgba(34,197,94,0.30)" if v < 0.05 else "",
                                                             subset=["p-value"]), width="stretch")
             sr = sr_only.reset_index().rename(columns={"index": "Term"})
-            fig = go.Figure(go.Bar(x=sr["Term"], y=sr["Coefficient"], error_y=dict(type="data", array=1.96 * sr["Std. error"]),
+            def _nice(term):
+                base, _, lag = term.rpartition(".L")
+                base = base.replace("D.y", f"{bank} return").replace("D.", "")
+                return f"Δ {base} (lag {lag})" if lag.isdigit() else term
+            fig = go.Figure(go.Bar(x=[_nice(x) for x in sr["Term"]], y=sr["Coefficient"], error_y=dict(type="data", array=1.96 * sr["Std. error"]),
                                    marker_color=np.where(sr["p-value"] < 0.05, "#e5484d", GREY)))
             fig.update_layout(title=f"{bank}: short-run elasticities (red = significant at 5%, bars = 95% CI)",
                               yaxis_title="Coefficient", xaxis_tickangle=-20)

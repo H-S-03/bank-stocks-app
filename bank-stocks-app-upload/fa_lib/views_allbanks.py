@@ -33,7 +33,8 @@ def sample_picker(key, where=st):
         return pd.read_csv(DATA / "bank_annual_with_outcomes.csv"), "6 project banks", False
     d, _ = load_all()
     excl = where.multiselect("Leave out banks with flagged data", sorted(d["Bank"].unique()), default=FLAGGED_DEFAULT,
-                             key=f"{key}_excl", help="Karur Vysya Bank's amounts look about 10x too small (unit issue), "
+                             key=f"{key}_excl", help="Karur Vysya Bank's ₹ amounts have been corrected (they were 10x too small), but its "
+                                                     "stock return and volatility series still look unusual (-72%, +175% in a year), "
                                                      "so it is left out by default.")
     d = d[~d["Bank"].isin(excl)].reset_index(drop=True)
     return d, f"{d['Bank'].nunique()} class banks", True
@@ -49,8 +50,8 @@ def render(ctx):
                 "Annual fundamentals collected from all groups (FY2016-17 to FY2025-26). Use it to see where the six project "
                 "banks stand among their peers and to shortlist banks on fundamentals.")
     st.info("**Data.** 14 banks from 7 groups (one group did not submit). The six project banks use the verified Part A data; the "
-            "other eight are as supplied by their groups, with only unit fixes (percent → fraction for Citibank and Karur Vysya). "
-            "Suspicious values are flagged, not edited. Daily-price analyses elsewhere in the app cover the six project banks; "
+            "other eight are as supplied by their groups, with unit fixes only (percent → fraction for Citibank and Karur Vysya; Karur Vysya's ₹ amounts × 10, "
+            "checked against its published FY2025-26 profit of ₹2,510 cr). Other suspicious values are flagged, not edited. Daily-price analyses elsewhere in the app cover the six project banks; "
             "the other banks' live prices can be added on the *Portfolio analytics (stocks)* page.")
     with st.expander(f"Data-quality log ({len(q)} items) and downloads"):
         st.dataframe(q, width="stretch", hide_index=True)

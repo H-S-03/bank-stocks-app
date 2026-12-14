@@ -539,7 +539,7 @@ elif page == "Bank selection (pick a bank)":
         fig = go.Figure()
         fig.add_scatter(x=p_b.index, y=p_b, name="Close", line=dict(color=BANK_COLORS.get(bank, "#e5484d")))
         fig.add_scatter(x=p_b.index, y=p_b.rolling(ma).mean(), name=f"MA{ma}", line=dict(color="#cbd5e1", width=1.5, dash="dot"))
-        fig.update_layout(title=f"{bank}: price, {ma}-day moving average and events", yaxis_title="₹", hovermode="x unified", height=520)
+        fig.update_layout(title=f"{bank}: price, {ma}-day moving average and events", yaxis_title="Price (₹)", hovermode="x unified", height=520)
         if show_ev:
             add_events(fig, EVENTS, p_b.index[0], p_b.index[-1], bank=bank)
         above = bool(p_b.iloc[-1] > p_b.rolling(ma).mean().iloc[-1])
@@ -997,7 +997,7 @@ elif page == "Economic events":
     cats = cc[1].multiselect("Event categories", sorted(EVENTS["Category"].unique()), default=sorted(EVENTS["Category"].unique()))
     pb = px_all[bank_e]
     fig = go.Figure(go.Scatter(x=pb.index, y=pb, name=bank_e, line=dict(color=BANK_COLORS.get(bank_e, "#e5484d"))))
-    fig.update_layout(title=f"{bank_e}: price with events relevant to this bank", yaxis_title="₹", height=540, showlegend=False)
+    fig.update_layout(title=f"{bank_e}: price with events relevant to this bank", yaxis_title="Price (₹)", height=540, showlegend=False)
     add_events(fig, EVENTS[EVENTS["Category"].isin(cats)], pb.index[0], pb.index[-1], bank=bank_e)
     rb = pb.pct_change()
     erows = []
@@ -1059,15 +1059,23 @@ elif page == "Lag model (short vs long run)":
     fmt = {"Adj R2": "{:.3f}", sr: "{:.3f}", lr: "{:.3f}", pv: "{:.4f}", **{c: "{:.4f}" for c in jp}}
     st.dataframe(show.style.format(fmt), width="stretch")
     fig = go.Figure()
-    fig.add_bar(x=dlm_v.index, y=dlm_v[sr], name="Short-run", marker_color="#338ced")
-    fig.add_bar(x=dlm_v.index, y=dlm_v[lr], name="Long-run", marker_color="#e5484d")
+    same_day_only = new_model and var == "NiftyBank"
+    if same_day_only:
+        fig.add_bar(x=dlm_v.index, y=dlm_v[sr], name="Same-day beta (lag 0 only)", marker_color="#338ced",
+                    text=[f"{v:.2f}" for v in dlm_v[sr]], textposition="outside", cliponaxis=False)
+        st.caption("Nifty Bank enters the model only as a same-day market control (lag 0), so its short-run and long-run "
+                   "effects are the same number by construction; one bar is shown.")
+    else:
+        fig.add_bar(x=dlm_v.index, y=dlm_v[sr], name="Short-run", marker_color="#338ced")
+        fig.add_bar(x=dlm_v.index, y=dlm_v[lr], name="Long-run", marker_color="#e5484d")
     fig.update_layout(barmode="group", title=f"Sensitivity of each bank to {var}", yaxis_title="Coefficient")
     nsig = int((dlm_v[pv] < 0.05).sum())
     diff = (dlm_v[lr] - dlm_v[sr]).abs().max()
     chart(fig, [f"Long-run effect of {var} is significant at 5% for {nsig} of {len(dlm_v)} banks.",
-                f"Largest gap between short-run and long-run effect: {diff:.3f}. "
-                + ("Short-run ≈ long-run: the effect is felt on the same day." if diff < 0.1 else
-                   "Part of the effect builds up over the following days."),
+                ("Nifty Bank is a same-day control, so there is no separate long-run effect to compare." if same_day_only else
+                 f"Largest gap between short-run and long-run effect: {diff:.3f}. "
+                 + ("Short-run ≈ long-run: the effect is felt on the same day." if diff < 0.1 else
+                    "Part of the effect builds up over the following days.")),
                 (f"Highest long-run sensitivity: {dlm_v[lr].idxmax()} ({dlm_v[lr].max():.2f}); lowest: {dlm_v[lr].idxmin()} ({dlm_v[lr].min():.2f})."
                  if var == "NiftyBank" else f"Most positive: {dlm_v[lr].idxmax()} ({dlm_v[lr].max():+.3f}); most negative: {dlm_v[lr].idxmin()} ({dlm_v[lr].min():+.3f}).")])
     if lags is not None and var != "NiftyBank":
@@ -1269,9 +1277,10 @@ elif page == "Algorithmic trading":
         curves = pd.DataFrame({s: (1 + test_net[f"{bank}|{s}"]).cumprod() for s in pick})
         if len(curves.columns):
             fig = go.Figure()
+            _pal = iter(["#e5484d", "#00a888", "#d28e05", "#9887ef", "#e24d8b", "#e76624", "#0aac23"])
             for s_ in curves.columns:
                 fig.add_scatter(x=curves.index, y=curves[s_], name=s_, line=dict(width=3 if s_ == "Buy & hold" else 2,
-                                                                                 color="#338ced" if s_ == "Buy & hold" else None))
+                                                                                 color="#338ced" if s_ == "Buy & hold" else next(_pal)))
             fig.update_layout(title=f"{bank}: test-period equity curves (start = 1)", yaxis_title="Growth of ₹1", hovermode="x unified")
             endv = curves.iloc[-1].sort_values(ascending=False)
             mdd_ = {s_: float((curves[s_] / curves[s_].cummax() - 1).min()) for s_ in curves.columns}
@@ -1327,7 +1336,7 @@ elif page == "Algorithmic trading":
         pw = p.loc[w0_:w1_]
         buys, sells = buys[(buys >= w0_) & (buys <= w1_)], sells[(sells >= w0_) & (sells <= w1_)]
         r_i, (m_line, m_sig) = rsi(p), macd(p)
-        fig = make_subplots(rows=3, cols=1, shared_xaxes=True, row_heights=[0.55, 0.22, 0.23], vertical_spacing=0.04,
+        fig = make_subplots(rows=3, cols=1, shared_xaxes=True, row_heights=[0.55, 0.22, 0.23], vertical_spacing=0.08,
                             subplot_titles=(f"{bank_s}: {strat} trades (executed next day)", "RSI(14)", "MACD(12,26,9)"))
         fig.add_scatter(x=pw.index, y=pw, name="Close", line=dict(color=BANK_COLORS.get(bank_s, "#e5484d")), row=1, col=1)
         if "MA" in strat:
@@ -1525,12 +1534,12 @@ elif page == "Portfolio analytics (stocks)":
         st.caption(f"{int((summ['Annual return'] > 0).sum())} of {len(STK)} stocks have a positive annual return. Best risk-adjusted: "
                    f"**{best}** (Sharpe {summ.loc[best, 'Sharpe (annual)']:.2f}); weakest: **{worst}** ({summ.loc[worst, 'Sharpe (annual)']:.2f}).")
         cum = (1 + R).cumprod() - 1
-        chart(px.line(cum, title="Cumulative returns (monthly compounding)").update_layout(legend_title="", yaxis_tickformat=".0%", hovermode="x unified"),
+        chart(px.line(cum, title="Cumulative returns (monthly compounding)").update_layout(legend_title="", yaxis_title="Cumulative return", yaxis_tickformat=".0%", hovermode="x unified"),
               [f"Best cumulative return: {cum.iloc[-1].idxmax()} ({cum.iloc[-1].max():+.0%}); worst: {cum.iloc[-1].idxmin()} ({cum.iloc[-1].min():+.0%}).",
                f"{int((cum.iloc[-1] > 0).sum())} of {len(STK)} stocks ended above their starting value."])
         wi = (1 + R).cumprod()
         dd = wi / wi.cummax() - 1
-        chart(px.line(dd, title="Drawdown from previous peak").update_layout(legend_title="", yaxis_tickformat=".0%", hovermode="x unified"),
+        chart(px.line(dd, title="Drawdown from previous peak").update_layout(legend_title="", yaxis_title="Drawdown", yaxis_tickformat=".0%", hovermode="x unified"),
               [f"Deepest drawdowns: {fmt_list(dd.min().sort_values().head(3))}.",
                f"Shallowest: {fmt_list(dd.min().sort_values(ascending=False).head(2))}."])
         st.subheader("Downside risk (95%, monthly)")
@@ -1587,10 +1596,10 @@ elif page == "Portfolio analytics (stocks)":
         fig.add_trace(go.Scatter(x=rs, y=rr, mode="markers", name="10,000 random portfolios", opacity=0.45,
                                  marker=dict(size=4, color=rsh, colorscale="Viridis", showscale=True, colorbar=dict(title="Sharpe"))))
         fig.add_trace(go.Scatter(x=fr[:, 0], y=fr[:, 1], mode="lines", name="Efficient frontier", line=dict(color="red", width=3)))
-        fig.add_trace(go.Scatter(x=[rs[bi]], y=[rr[bi]], mode="markers", name="Best random", marker=dict(size=14, symbol="star", color="gold", line=dict(width=1, color="#f1f5f9"))))
-        for nm, w, sym in [("Max Sharpe", w_max, "star"), ("Min variance", w_min, "diamond")]:
+        fig.add_trace(go.Scatter(x=[rs[bi]], y=[rr[bi]], mode="markers", name="Best random", marker=dict(size=13, symbol="triangle-up", color="#9887ef", line=dict(width=1, color="#f1f5f9"))))
+        for nm, w, sym, col_ in [("Max Sharpe", w_max, "star", "#e5484d"), ("Min variance", w_min, "diamond", "#338ced")]:
             r_, s_, _ = _stats(w)
-            fig.add_trace(go.Scatter(x=[s_], y=[r_], mode="markers", name=nm, marker=dict(size=15, symbol=sym, line=dict(width=1, color="#f1f5f9"))))
+            fig.add_trace(go.Scatter(x=[s_], y=[r_], mode="markers", name=nm, marker=dict(size=15, symbol=sym, color=col_, line=dict(width=1, color="#f1f5f9"))))
         fig.add_trace(go.Scatter(x=R.std(), y=R.mean(), mode="markers+text", text=STK, textposition="top center", name="Single stocks", marker=dict(size=7, color="grey")))
         fig.update_layout(title="Risk vs return (monthly)", xaxis_title="Monthly SD", yaxis_title="Monthly return", xaxis_tickformat=".1%", yaxis_tickformat=".1%", height=560,
                           legend=dict(orientation="h", yanchor="top", y=-0.18, x=0))
@@ -1601,7 +1610,9 @@ elif page == "Portfolio analytics (stocks)":
         ost = pd.DataFrame({nm: {"Annual return": _stats(w)[0] * 12, "Annual SD": _stats(w)[1] * np.sqrt(12),
                                  "Sharpe (annual)": (_stats(w)[0] * 12 - rf_a) / (_stats(w)[1] * np.sqrt(12))} for nm, w in [("Max Sharpe", w_max), ("Min variance", w_min)]}).T
         top = opt["Max Sharpe"].sort_values(ascending=False)
-        chart(px.bar(opt, barmode="group", title="Optimal portfolio weights").update_layout(yaxis_tickformat=".0%", legend_title="", xaxis_title=""),
+        chart(px.bar(opt[["Min variance", "Max Sharpe"]], barmode="group", title="Optimal portfolio weights",
+                     color_discrete_map={"Min variance": "#338ced", "Max Sharpe": "#e5484d"})
+              .update_layout(yaxis_tickformat=".0%", yaxis_title="Weight", legend_title="", xaxis_title=""),
               ["Max Sharpe concentrates in " + ", ".join(f"{k} ({v:.1%})" for k, v in top[top > 0.01].items()) +
                "; stocks with about 0 weight add little return per unit of risk. Min variance spreads across low-volatility, low-correlation stocks."])
         st.subheader("Statistics (annualised)")
@@ -1609,7 +1620,7 @@ elif page == "Portfolio analytics (stocks)":
         st.dataframe(opt.style.format("{:.1%}"), width="stretch")
         fwdf = pd.DataFrame(np.array(fw), columns=STK, index=np.round(fr[:, 0] * 100, 2))
         fwdf.index.name = "Monthly risk (%)"
-        chart(px.area(fwdf, title="Efficient frontier: weight transition (low risk to high return)").update_layout(legend_title="", yaxis_tickformat=".0%"),
+        chart(px.area(fwdf, title="Efficient frontier: weight transition (low risk to high return)").update_layout(legend_title="", yaxis_title="Weight", yaxis_tickformat=".0%"),
               [f"Moving right along the frontier, weight shifts towards {fwdf.iloc[-1].idxmax()} (the highest-return stock); the low-risk end "
                f"is led by {fwdf.iloc[0].idxmax()}.",
                f"On average {float((fwdf > 0.01).sum(axis=1).mean()):.1f} of {len(STK)} stocks hold more than 1% along the frontier: "
@@ -1669,7 +1680,7 @@ elif page == "Portfolio analytics (stocks)":
         with s_tabs[5]:
             comp = load_csv(IA + "s3_composite.csv").set_index("Stock")
             st.dataframe(comp.style.format("{:.3f}", subset=["Factor score", "Low-vol score", "Momentum score", "Composite score"]).format("{:.1%}", subset=["Strategy weight"]), width="stretch")
-            chart(px.bar(comp["Strategy weight"], title="Strategy-aligned portfolio weights").update_layout(yaxis_tickformat=".0%", showlegend=False),
+            chart(px.bar(comp["Strategy weight"], title="Strategy-aligned portfolio weights").update_layout(yaxis_tickformat=".0%", yaxis_title="Weight", showlegend=False),
                   [f"Largest strategy weights: {fmt_list(comp['Strategy weight'].sort_values(ascending=False).head(3))}; the composite score "
                    "blends factor, low-volatility and momentum screens, so weights are far more even than max-Sharpe."])
             cmp_ = load_csv(IA + "s3_compare.csv").set_index("Metric")
