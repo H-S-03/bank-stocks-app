@@ -24,13 +24,17 @@ BASE = ["Cost-to-Income", "GNPA", "NNPA", "CRAR", "CET1", "Loan-to-Deposit", "LC
 MODEL_NAMES = ["Logistic Regression", "Decision Tree", "Random Forest"]
 
 
-def models(n_trees=300):
-    """Same specifications as the Part A notebook (RF trees reduced from 400 to keep the app responsive)."""
+def models(n_trees=300, impute=False):
+    """Same specifications as the Part A notebook (RF trees reduced from 400 to keep the app responsive).
+    impute=True (14-bank sample) adds a median imputer as the first pipeline step, so missing feature values are
+    filled with training-fold medians only (no leakage)."""
+    from sklearn.impute import SimpleImputer
+    pre = [SimpleImputer(strategy="median")] if impute else []
     return {
-        "Logistic Regression": make_pipeline(StandardScaler(), LogisticRegression(max_iter=3000)),
-        "Decision Tree": DecisionTreeClassifier(max_depth=3, min_samples_leaf=3, random_state=123),
-        "Random Forest": RandomForestClassifier(n_estimators=n_trees, max_depth=4, min_samples_leaf=3,
-                                                random_state=123, n_jobs=-1),
+        "Logistic Regression": make_pipeline(*pre, StandardScaler(), LogisticRegression(max_iter=3000)),
+        "Decision Tree": make_pipeline(*pre, DecisionTreeClassifier(max_depth=3, min_samples_leaf=3, random_state=123)),
+        "Random Forest": make_pipeline(*pre, RandomForestClassifier(n_estimators=n_trees, max_depth=4, min_samples_leaf=3,
+                                                                    random_state=123, n_jobs=-1)),
     }
 
 
@@ -38,9 +42,15 @@ def features(target, method):
     return [f for f in BASE if not (target == "MCap" and f == "P/B")] + [f"Return_{method}", f"Vol_{method}"]
 
 
-def build(df, target, method):
+def build(df, target, method, impute=False):
     feats = features(target, method)
-    x = df.dropna(subset=feats + [f"Outcome_{target}"]).copy()
+    if "Exclude from models" in df.columns:
+        df = df[~df["Exclude from models"].astype(bool)]
+    if impute:   # keep rows with some missing features; drop rows where more than a third of features are missing
+        x = df.dropna(subset=[f"Outcome_{target}"])
+        x = x[x[feats].isna().mean(axis=1) <= 1 / 3].copy()
+    else:
+        x = df.dropna(subset=feats + [f"Outcome_{target}"]).copy()
     return x, feats
 
 
@@ -92,9 +102,9 @@ def _fold_loop(model, X, y, splits, seed):
 
 
 def evaluate(df, target="Z", method="LN", scheme="Repeated stratified 5-fold CV", repeats=3, n_trees=300,
-             test_from=2024):
+             test_from=2024, impute=False):
     """Returns dict with per-model out-of-sample probabilities, Youden predictions and the evaluation frame."""
-    data, feats = build(df, target, method)
+    data, feats = build(df, target, method, impute)
     data = data.reset_index(drop=True)
     X = data[feats].values.astype(float)
     if scheme.startswith("Temporal"):
@@ -103,7 +113,7 @@ def evaluate(df, target="Z", method="LN", scheme="Repeated stratified 5-fold CV"
     else:
         y = data[f"Outcome_{target}"].astype(int).values
     out = {"data": data, "feats": feats, "y": y, "models": {}}
-    for name, mdl in models(n_trees).items():
+    for name, mdl in models(n_trees, impute).items():
         if scheme.startswith("Repeated"):
             probs, preds, thrs = [], [], []
             for rep in range(repeats):
@@ -191,25 +201,25 @@ def threshold_sweep(y, prob, grid=None):
     return pd.DataFrame(rows)
 
 
-def interpret_fit(df, target, method, n_trees=300):
+def interpret_fit(df, target, method, n_trees=300, impute=False):
     """Fit each model on all rows for interpretation only (coefficients, importances, tree rules)."""
     from sklearn.tree import export_text
-    data, feats = build(df, target, method)
+    data, feats = build(df, target, method, impute)
     X, y = data[feats].astype(float), data[f"Outcome_{target}"].astype(int)
-    ms = models(n_trees)
+    ms = models(n_trees, impute)
     lr = ms["Logistic Regression"].fit(X, y)
     coef = pd.Series(lr[-1].coef_[0], index=feats)
     lr_tab = pd.DataFrame({"Std. coefficient": coef, "Odds ratio per 1 SD": np.exp(coef)}).sort_values("Std. coefficient")
-    dt = ms["Decision Tree"].fit(X, y)
-    rf = ms["Random Forest"].fit(X, y)
+    dt = ms["Decision Tree"].fit(X, y)[-1]
+    rf = ms["Random Forest"].fit(X, y)[-1]
     imp = pd.DataFrame({"Decision Tree": dt.feature_importances_, "Random Forest": rf.feature_importances_}, index=feats)
     rules = export_text(dt, feature_names=feats, decimals=3)
     return lr_tab, imp, rules
 
 
-def vif_table(df, target, method):
+def vif_table(df, target, method, impute=False):
     from statsmodels.stats.outliers_influence import variance_inflation_factor
     import statsmodels.api as sm
-    data, feats = build(df, target, method)
-    X = sm.add_constant(data[feats].astype(float))
+    data, feats = build(df, target, method, impute)
+    X = sm.add_constant(data[feats].astype(float).fillna(data[feats].median()))
     return pd.Series([variance_inflation_factor(X.values, i) for i in range(1, X.shape[1])], index=feats, name="VIF")

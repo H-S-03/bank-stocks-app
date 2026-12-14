@@ -20,7 +20,10 @@ SERIES = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#98
 BANK_COLORS = dict(zip(BANK_ORDER, SERIES))
 # Short codes shown inside charts (full names stay in tables and titles); a key is printed under each chart
 SHORT = {"Bank of Maharashtra": "BOM", "South Indian Bank": "SIB", "Punjab and Sindh Bank": "PSB", "Federal Bank": "FB",
-         "IDBI Bank": "IDBI", "AU Small Finance Bank": "AU SFB"}
+         "IDBI Bank": "IDBI", "AU Small Finance Bank": "AU SFB",
+         # other class groups (14-bank file)
+         "Citibank (India)": "CITI", "City Union Bank": "CUB", "Dhanlaxmi Bank": "DHAN", "Equitas Small Finance Bank": "EQUITAS",
+         "Jammu & Kashmir Bank": "J&K", "Karnataka Bank": "KBL", "Karur Vysya Bank": "KVB", "Ujjivan Small Finance Bank": "UJJIVAN"}
 GREY = "#7c8799"
 GOOD, BAD = "#22c55e", "#ef4444"
 
@@ -108,7 +111,7 @@ def abbreviate(fig):
 
 def bank_key(used):
     if used:
-        st.caption("Key: " + " · ".join(f"**{SHORT[b]}** = {b}" for b in BANK_ORDER if b in used))
+        st.caption("Key: " + " · ".join(f"**{SHORT[b]}** = {b}" for b in SHORT if b in used))
 
 
 def chart(fig, interpretation=None, title="Interpretation", key=None, kind="info", height=None):

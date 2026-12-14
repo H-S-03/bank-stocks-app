@@ -18,7 +18,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 from scipy.optimize import minimize
 
-from fa_lib import live, views_econ, views_gp, views_ml, views_profit, views_custom
+from fa_lib import live, views_allbanks, views_custom, views_econ, views_gp, views_ml, views_profit
 from fa_lib.metrics import drawdown_series, metrics_table, style_metrics
 from fa_lib.ui import (BANK_COLORS, CSS, GREY, add_events, chart, colors_for, event_legend, insight, page_header,
                        setup_theme)
@@ -302,7 +302,8 @@ def fmt_list(s, f="{:.1%}"):
 # ----------------------------------------------------------------------------------------------
 PAGES = ["🏠 Home", "Overview & data", "Bank selection (pick a bank)", "As-Is market view", "Portfolio optimisation",
          "Portfolio analytics (stocks)", "Economic events", "Econometric analysis (ADF & ARDL)",
-         "Lag model (short vs long run)", "Profitability drivers (ROA / ROE / NIM)", "Machine learning & fundamentals",
+         "Lag model (short vs long run)", "Profitability drivers (ROA / ROE / NIM)", "All class banks (14): peer comparison",
+         "Machine learning & fundamentals",
          "Goal programming", "Algorithmic trading", "Scorecard & recommendation"]
 if st.session_state.get("nav") not in PAGES:
     st.session_state["nav"] = PAGES[0]
@@ -322,6 +323,7 @@ _NOTE = {
     "Machine learning & fundamentals": "This page uses annual (financial-year) bank data, which does not depend on the daily price "
                                        "history. The price-history toggle does not change it.",
     "Profitability drivers (ROA / ROE / NIM)": "This page uses annual (financial-year) bank data; the price-history toggle does not change it.",
+    "All class banks (14): peer comparison": "This page uses annual data for the 14 class banks; the price-data toggle does not change it.",
     "Portfolio analytics (stocks)": "This page uses its own data (your selected stocks from Yahoo Finance, or the course file of "
                                     "10 large-cap stocks); the price-data toggle does not change it.",
 }
@@ -444,7 +446,8 @@ if page == "🏠 Home":
         st.write("")
     st.markdown("<div class='fa-kicker' style='margin-top:10px'>More pages</div>", unsafe_allow_html=True)
     more = ["Overview & data", "As-Is market view", "Economic events", "Lag model (short vs long run)",
-            "Profitability drivers (ROA / ROE / NIM)", "Portfolio analytics (stocks)", "Scorecard & recommendation"]
+            "Profitability drivers (ROA / ROE / NIM)", "All class banks (14): peer comparison", "Portfolio analytics (stocks)",
+            "Scorecard & recommendation"]
     cols = st.columns(len(more))
     for col, p_ in zip(cols, more):
         col.button(p_, key=f"more_{p_}", on_click=go_to, args=(p_,), width="stretch")
@@ -459,7 +462,7 @@ if page == "🏠 Home":
     event_legend(fig)
 
     team = "".join(f"<div class='h-mem'><div class='h-num'>{i:02d}</div>{n}</div>"
-                   for i, n in enumerate(["Harshita Jain", "Himesh Singhi", "Preyansh Parashar"], 1))
+                   for i, n in enumerate(["Preyansh Parashar", "Himesh Singhi", "Harshita Jain"], 1))
     st.markdown(f"""
     <div class='h-team'>
       <div class='box'><div class='fa-kicker'>Project contributors</div><h3>Project Team</h3>
@@ -1072,6 +1075,9 @@ elif page == "Profitability drivers (ROA / ROE / NIM)":
 
 elif page == "Goal programming":
     views_gp.render(CTX)
+
+elif page == "All class banks (14): peer comparison":
+    views_allbanks.render(CTX)
 
 # ==============================================================================================
 # 8. Fundamentals & ML

@@ -7,21 +7,27 @@ from plotly.subplots import make_subplots
 
 from . import ml
 from .ui import BANK_COLORS, GREY, chart, insight
+from .views_allbanks import sample_picker
 
 MCOL = {"Logistic Regression": "#338ced", "Decision Tree": "#e76624", "Random Forest": "#0aac23"}
 
 
 @st.cache_data(show_spinner=False)
-def _evaluate(ann, target, method, scheme, repeats, test_from):
-    return ml.evaluate(ann, target, method, scheme, repeats=repeats, n_trees=200, test_from=test_from)
+def _evaluate(ann, target, method, scheme, repeats, test_from, impute=False):
+    return ml.evaluate(ann, target, method, scheme, repeats=repeats, n_trees=200, test_from=test_from, impute=impute)
 
 
 @st.cache_data(show_spinner=False)
-def _interp(ann, target, method):
-    return ml.interpret_fit(ann, target, method, n_trees=200) + (ml.vif_table(ann, target, method),)
+def _interp(ann, target, method, impute=False):
+    return ml.interpret_fit(ann, target, method, n_trees=200, impute=impute) + (ml.vif_table(ann, target, method, impute),)
 
 
 def render_model_comparison(ann, BANKS):
+    ann, sample_lbl, impute = sample_picker("ml")
+    if impute:
+        st.caption("14-bank sample: missing feature values are filled with the training-fold median inside each model pipeline "
+                   "(no leakage); rows missing more than a third of the features are dropped, which removes Citibank (unlisted, "
+                   "no stock data). The 0/1 outcome is rebuilt on the pooled class sample with the Part A method.")
     st.markdown("Predicts the Part A **0/1 outcome** (1 = composite of ROA, ROE and NIM above the pooled average) from "
                 "asset-quality, capital, efficiency, liquidity, valuation, conduct and stock-market features. ROA, ROE and NIM "
                 "build the target, so they are never features (no target leakage). Model settings are those of the Part A notebook.")
@@ -43,11 +49,11 @@ def render_model_comparison(ann, BANKS):
                         help="Youden's J = sensitivity + specificity − 1. The cut-off maximising J is found on the training "
                              "folds only and then applied to the test fold, so the reported metrics are not optimistic.")
     with st.spinner("Training and validating the three models (first run takes ~20 s, then it is cached)..."):
-        res = _evaluate(ann, target, method, scheme, repeats, test_from)
+        res = _evaluate(ann, target, method, scheme, repeats, test_from, impute)
     mask = res["eval_mask"]
     y = res["y"][mask]
     n1, n0 = int(y.sum()), int(len(y) - y.sum())
-    st.caption(f"Evaluated rows: {mask.sum()} ({n1} above-average = 1, {n0} below = 0). Features: {', '.join(res['feats'])}.")
+    st.caption(f"Sample: {sample_lbl}. Evaluated rows: {mask.sum()} ({n1} above-average = 1, {n0} below = 0). Features: {', '.join(res['feats'])}.")
     if min(n1, n0) < 3:
         st.warning(f"The test set has only {min(n1, n0)} row(s) of one class, so specificity / sensitivity and ROC-AUC are "
                    "based on almost no cases. Use an earlier start year for the test period or switch to cross-validation.")
@@ -142,7 +148,7 @@ def render_model_comparison(ann, BANKS):
                  "bank-years wrongly flagged as strong, the costlier mistake for a lender or investor.",
                  f"False negatives (strong years missed): " + ", ".join(f"{m} {tab.loc[m, 'FN']:.1f}" for m in ml.MODEL_NAMES) + "."])
 
-    lr_tab, imp, rules, vif = _interp(ann, target, method)
+    lr_tab, imp, rules, vif = _interp(ann, target, method, impute)
     st.subheader("What drives the predictions")
     fig = go.Figure()
     imp_s = imp.sort_values("Random Forest")
@@ -170,7 +176,7 @@ def render_model_comparison(ann, BANKS):
         st.dataframe(vif.to_frame().style.format("{:.2f}").map(lambda v: "background-color:rgba(239,68,68,0.30)" if v > 10 else ""), width="stretch")
 
     st.subheader("Bank-wise out-of-sample predictions")
-    bank = st.selectbox("Bank", BANKS, key="ml_bank")
+    bank = st.selectbox("Bank", sorted(res["data"]["Bank"].unique(), key=lambda b: (b not in BANKS, b)), key="ml_bank")
     data = res["data"]
     sel_rows = (data["Bank"] == bank).values & mask
     if sel_rows.sum() == 0:

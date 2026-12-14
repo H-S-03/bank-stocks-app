@@ -6,6 +6,7 @@ import streamlit as st
 
 from . import regression as rg
 from .ui import BANK_COLORS, GREY, chart, insight, page_header
+from .views_allbanks import sample_picker
 
 UNIT = {"ROA": "pp of ROA", "ROE": "pp of ROE", "NIM": "pp of NIM"}
 SIGN_TXT = {
@@ -57,7 +58,6 @@ def _run(ann, dep, cands, method, alpha, vif_lim, lag, fe, cov, winsor):
 
 
 def render(ctx):
-    ann = ctx["load_csv"]("bank_annual_with_outcomes.csv")
     page_header("Profitability drivers: variable selection for ROA, ROE and NIM",
                 "Three separate models, each with one profitability ratio as the dependent variable and banking "
                 "indicators (asset quality, capital, efficiency, liquidity, size, growth, fraud) as candidates.")
@@ -72,12 +72,14 @@ def render(ctx):
         cov = st.selectbox("Standard errors", ["HC3 (robust)", "Cluster (bank)"],
                            help="Only 6 banks, so cluster-robust standard errors are unreliable; HC3 is the default.")
         winsor = st.toggle("Winsorise ROE at 5/95%", True, help="Bank of Maharashtra FY2018-19 ROE is -208% (Part A note).")
+    ann, sample_lbl, _ = sample_picker("pr")
     cands = st.multiselect("Candidate independent variables", list(rg.CANDIDATES), default=list(rg.CANDIDATES),
                            help="; ".join(f"{k}: {v}" for k, v in rg.CANDIDATES.items()))
     if len(cands) < 2:
         st.warning("Select at least two candidates.")
         return
-    st.caption("Sample: 6 banks × FY2016-17 to FY2025-26; AU's FY2016-17 (NBFC year) is excluded as not bank-comparable. "
+    st.caption(f"Sample: {sample_lbl} × FY2016-17 to FY2025-26; NBFC / small-finance-bank transition years (AU, and in the 14-bank file "
+               "Equitas and Ujjivan FY2016-17) are excluded as not bank-comparable. "
                "Growth variables lose each bank's first year. ROA, ROE and NIM are not used to explain each other "
                "(ROE = ROA × leverage is an identity), and market variables (P/B, return) are excluded because they react to profits.")
     covk = "HC3" if cov.startswith("HC3") else "Cluster (bank)"
@@ -151,7 +153,7 @@ def render(ctx):
         eff = coef * (0.01 if c != "ln(Total Assets)" else np.log(1.1)) * 100
         pts.append(f"**{c}** ({'+' if coef > 0 else '−'}, p = {row['p-value']:.3f}): {unit} → {eff:+.2f} {UNIT[dep]}; "
                    f"{pos if coef > 0 else neg}.")
-    pts.append("Confidence intervals crossing zero mean the sign is not reliable in this small sample (6 banks, ~53 bank-years).")
+    pts.append(f"Confidence intervals crossing zero mean the sign is not reliable in this sample ({sample_lbl}, {r['stats']['n']} bank-years).")
     chart(fig, pts)
     f = r["fitted"]
     fig = go.Figure()

@@ -33,7 +33,10 @@ def prepare(ann, winsor_roe=True):
     d["Advances growth"] = d.groupby("Bank")["Gross Advances"].pct_change()
     d["Deposit growth"] = d.groupby("Bank")["Total Deposits"].pct_change()
     d["Fraud amount / assets"] = d["Fraud Amount"] / d["Total Assets"]
-    d["NBFC year"] = (d["Bank"] == "AU Small Finance Bank") & (d["FY_End"] == 2017)
+    if "Exclude from models" in d.columns:     # 14-bank file: NBFC / SFB transition years flagged at build time
+        d["NBFC year"] = d["Exclude from models"].astype(bool)
+    else:
+        d["NBFC year"] = (d["Bank"] == "AU Small Finance Bank") & (d["FY_End"] == 2017)
     d["ROE_raw"] = d["ROE"]
     if winsor_roe:
         lo, hi = d["ROE"].quantile(0.05), d["ROE"].quantile(0.95)

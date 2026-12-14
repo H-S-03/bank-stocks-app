@@ -25,6 +25,8 @@ UNIVERSE = {
         "Union Bank of India": "UNIONBANK.NS", "Indian Bank": "INDIANB.NS", "Bank of India": "BANKINDIA.NS",
         "IDFC First Bank": "IDFCFIRSTB.NS", "Bandhan Bank": "BANDHANBNK.NS", "Yes Bank": "YESBANK.NS",
         "RBL Bank": "RBLBANK.NS", "City Union Bank": "CUB.NS", "Karur Vysya Bank": "KARURVYSYA.NS",
+        "Jammu & Kashmir Bank": "J&KBANK.NS", "Karnataka Bank": "KTKBANK.NS", "Dhanlaxmi Bank": "DHANBANK.NS",
+        "Equitas Small Finance Bank": "EQUITASBNK.NS", "Ujjivan Small Finance Bank": "UJJIVANSFB.NS",
         **BANK_TICKERS,
     },
     "IT": {"TCS": "TCS.NS", "Infosys": "INFY.NS", "HCL Technologies": "HCLTECH.NS", "Wipro": "WIPRO.NS",

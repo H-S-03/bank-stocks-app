@@ -61,3 +61,23 @@ All original pages, calculations and notebook-output expanders are kept. Two pag
 | Algo trading | Choose **Project banks** or **Your own stocks**. A new **Live price monitor** tab shows the last price, 1-day move, distance from the long MA, RSI, MACD state and every strategy's latest signal (🟢 BUY / 🔴 SELL when the position changed on the last bar, LONG / CASH otherwise), with alert boxes and optional auto-refresh every 15 minutes. All back-test, signal-chart and benchmark tabs work on the chosen stocks. |
 
 Limitation: Yahoo Finance is an unofficial free source and occasionally rate-limits shared cloud servers; the app keeps working on the project data when that happens. The default price option stays on the project NSE file so that report numbers remain reproducible.
+
+## 7. Update: all 14 class banks
+
+- `data/Combined_Data_14_banks_raw.xlsx` (the class file, unchanged) is cleaned by `tools/build_all_banks.py` into
+  `data/all_banks_annual.csv`. Every change and flag is listed in `data/all_banks_quality.csv` and on the new page.
+- Cleaning rules: the six project banks come from the verified Part A file (the combined file holds the earlier,
+  uncorrected rows: IDBI/AU market cap ×10, daily volatility); Citibank and Karur Vysya ratios were in percent and are
+  divided by 100; text such as "N/A – unlisted" becomes missing; FY2016-17 of Equitas and Ujjivan (SFB transition years) is
+  excluded from models like AU's NBFC year. Values that look wrong are flagged, not edited. Karur Vysya's amounts look about
+  10× too small, so it is left out of scores and models by default (one click brings it back).
+- New page **All class banks (14): peer comparison**: data-quality log, weighted fundamental scorecard (percentile ranks
+  of ROA, ROE, NIM, GNPA, NNPA, cost-to-income, CRAR, CET1, LCR), percentile heatmap, trend against the class median with
+  the middle-50% band, stock risk-return from the groups' annual data, and a fundamental shortlist.
+- **Sample switch** on Machine learning and Profitability drivers: project banks (6) or all class banks (14). With 14
+  banks, missing features are median-imputed inside each training fold, which keeps the validation free of leakage.
+  Results with 6 banks are unchanged.
+- Five more banks were added to the live-price universe (J&K Bank, Karnataka Bank, Dhanlaxmi, Equitas, Ujjivan).
+
+Limitation: the eight non-project banks' figures were collected by other groups and are not verified by this group; the
+stock return and volatility columns were computed by each group in its own way.
