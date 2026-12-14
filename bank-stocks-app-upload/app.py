@@ -18,6 +18,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 from scipy.optimize import minimize
 
+from fa_lib import eventstudy as es
 from fa_lib import live, views_allbanks, views_custom, views_econ, views_gp, views_ml, views_profit
 from fa_lib.metrics import drawdown_series, metrics_table, style_metrics
 from fa_lib.ui import (BANK_COLORS, CSS, GREY, add_events, chart, colors_for, event_legend, insight, page_header,
@@ -928,17 +929,68 @@ elif page == "Economic events":
                 f"Twenty days later the portfolio was up after {int((et['Post (0 to +20)'] > 0).sum())} of {len(et)} events. Of the "
                 f"{int((et['Day 0 return'] < 0).sum())} events with a day-0 fall, {int(((et['Day 0 return'] < 0) & (et['Post (0 to +20)'] > et['Day 0 return'])).sum())} "
                 "had recovered at least part of it by day +20."])
-    chosen = st.selectbox("Event path", list(paths))
-    xs = list(range(-10, 21))
-    fig = go.Figure(go.Scatter(x=xs, y=paths[chosen], mode="lines+markers", line=dict(color="#e5484d")))
-    fig.add_vline(x=0, line_dash="dash")
-    fig.add_hline(y=0, line_color=GREY, line_width=1)
-    fig.update_layout(title=f"{chosen}: portfolio value relative to the close before the event (day −1 = 0%)",
-                      xaxis_title="Trading days from event (0 = event day)", yaxis_title="Cumulative return vs day −1", yaxis_tickformat=".1%")
-    pth = paths[chosen]
-    chart(fig, [f"Run-up before the event (day −10 to day −1 close): {1 / (1 + pth[0]) - 1:+.1%}. After the event, measured from the "
-                f"day −1 close: {pth[15]:+.1%} by day +5 and {pth[-1]:+.1%} by day +20.",
-                "A drift before day 0 suggests the news was partly anticipated or leaked; a reversal after day 0 suggests over-reaction."])
+    st.subheader("Event window: before and after the event")
+    ev_dates = {e["Event"]: pd.Timestamp(e["Date"]) for _, e in ev.dropna(subset=["Event", "Date"]).iterrows()
+                if px_all.index[0] < pd.Timestamp(e["Date"]) <= px_all.index[-1]}
+    if not ev_dates:
+        st.info("No event falls inside the price history in use.")
+        st.stop()
+    cw = st.columns([3, 2])
+    chosen = cw[0].selectbox("Event", list(ev_dates), index=0, key="ew_event")
+    series_opts = ["Equal-weight portfolio of selected banks"] + BANKS
+    ser = cw[1].selectbox("Series", series_opts, key="ew_series")
+    cw = st.columns([2, 1, 1])
+    interval = cw[0].radio("Interval", ["Days", "Weeks", "Months"], horizontal=True, key="ew_interval",
+                           help="Days = trading days; weeks and months step in calendar time from the event day.")
+    lo, hi = es.LIMITS[interval]
+    d_lo, d_hi = es.DEFAULTS[interval]
+    unit = interval.lower()
+    before = cw[1].number_input(f"Start ({unit} before, negative)", -lo, -1, d_lo, 1, key=f"ew_before_{interval}")
+    after = cw[2].number_input(f"End ({unit} after, positive)", 1, hi, d_hi, 1, key=f"ew_after_{interval}")
+    r_ser = port if ser.startswith("Equal") else px_all[ser].pct_change().dropna()
+    win, day0, notes = es.event_window(r_ser, ev_dates[chosen], before, after, interval)
+    for n_ in notes:
+        st.caption("ℹ️ " + n_)
+    if len(win) < 2 or day0 is None:
+        st.warning("Not enough price data around this event for the chosen window. " + " ".join(notes))
+    else:
+        tv, tt = es.tick_labels(win, day0, interval)
+        u = es.UNITS[interval]
+        colr = BANK_COLORS.get(ser, "#e5484d")
+        pre_w, post_w = win[win["Offset"] < 0], win[win["Offset"] >= 0]
+        fig = go.Figure()
+        if len(pre_w):
+            fig.add_vrect(x0=win["Offset"].iloc[0], x1=0, fillcolor="rgba(148,163,184,.08)", line_width=0,
+                          annotation_text="before", annotation_position="top left")
+        fig.add_scatter(x=win["Offset"], y=win["Return"], mode="lines+markers", name=ser, line=dict(color=colr, width=2.5),
+                        marker=dict(size=6 if len(win) <= 80 else 3),
+                        customdata=np.stack([win["Date"].dt.strftime("%d %b %Y"), win["Offset"].map(lambda k: f"{k:+d}") + u], axis=-1),
+                        hovertemplate="%{customdata[0]} (%{customdata[1]})<br>%{y:+.2%} vs day before event<extra></extra>")
+        fig.add_vline(x=0, line=dict(color="#f1f5f9", width=2, dash="dash"))
+        fig.add_annotation(x=0, y=1.06, yref="paper", text=f"<b>Event: {day0:%d %b %Y}</b>", showarrow=False,
+                           font=dict(color="#0b1220", size=12), bgcolor="#e5484d", borderpad=4)
+        fig.add_hline(y=0, line_color=GREY, line_width=1)
+        fig.update_layout(title=f"{chosen}: {ser if not ser.startswith('Equal') else 'bank portfolio'} relative to the close before the event",
+                          xaxis=dict(tickmode="array", tickvals=tv, ticktext=tt, tickangle=0, showgrid=True, gridcolor="#1c2840",
+                                     title=f"Calendar date and offset ({'trading days' if interval == 'Days' else interval.lower()} from the event)"),
+                          yaxis_title="Cumulative return vs day before event", yaxis_tickformat=".1%", height=540, showlegend=False,
+                          margin=dict(t=80, b=120))
+        ev_ret = float(win.loc[win["Offset"] == 0, "Return"].iloc[0]) if (win["Offset"] == 0).any() else np.nan
+        pre_move = (1 / (1 + pre_w["Return"].iloc[0]) - 1) if len(pre_w) else np.nan
+        end = post_w.iloc[-1]
+        pk, tr = post_w.loc[post_w["Return"].idxmax()], post_w.loc[post_w["Return"].idxmin()]
+        pts = [f"Event day ({day0:%d %b %Y}): {ev_ret:+.1%} vs the previous close." if np.isfinite(ev_ret) else "",
+               (f"Before the event ({int(pre_w['Offset'].iloc[0])}{u} → day before, from {pre_w['Date'].iloc[0]:%d %b %Y}): {pre_move:+.1%}"
+                + (" — the move started before the news, so it was partly anticipated." if abs(pre_move) > max(0.02, abs(ev_ret)) else ".")
+                if len(pre_w) else "No pre-event points in this window."),
+               f"By {end['Date']:%d %b %Y} ({int(end['Offset']):+d}{u}): {end['Return']:+.1%}. Peak {pk['Return']:+.1%} on {pk['Date']:%d %b %Y}; "
+               f"low {tr['Return']:+.1%} on {tr['Date']:%d %b %Y}.",
+               ("The initial move reversed later in the window (over-reaction)." if np.isfinite(ev_ret) and ev_ret * end["Return"] < 0 else
+                "The direction of the event-day move persisted to the end of the window." if np.isfinite(ev_ret) else "")]
+        chart(fig, [p for p in pts if p])
+        with st.expander("Window data"):
+            st.dataframe(win.assign(Date=win["Date"].dt.date, Offset=win["Offset"].astype(str) + u)
+                         .style.format({"Return": "{:+.2%}"}), width="stretch", hide_index=True)
     st.subheader("Bank price chart with event annotations")
     cc = st.columns([2, 3])
     bank_e = cc[0].selectbox("Bank", BANKS, key="ev_bank")
