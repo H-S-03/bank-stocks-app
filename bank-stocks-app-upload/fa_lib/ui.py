@@ -18,6 +18,9 @@ BANK_ORDER = ["Bank of Maharashtra", "South Indian Bank", "Punjab and Sindh Bank
               "AU Small Finance Bank"]
 SERIES = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"]
 BANK_COLORS = dict(zip(BANK_ORDER, SERIES))
+# Short codes shown inside charts (full names stay in tables and titles); a key is printed under each chart
+SHORT = {"Bank of Maharashtra": "BOM", "South Indian Bank": "SIB", "Punjab and Sindh Bank": "PSB", "Federal Bank": "FB",
+         "IDBI Bank": "IDBI", "AU Small Finance Bank": "AU SFB"}
 GREY = "#7c8799"
 GOOD, BAD = "#22c55e", "#ef4444"
 
@@ -37,9 +40,9 @@ def setup_theme():
     t.layout.height = 470
     t.layout.hoverlabel = dict(bgcolor="#1e293b", font_size=12, font_color=INK, bordercolor="#334155")
     t.layout.legend = dict(orientation="h", yanchor="top", y=-0.2, xanchor="left", x=0, title_text="", bgcolor="rgba(0,0,0,0)")
-    t.layout.xaxis = dict(showgrid=False, linecolor="#334155", ticks="outside", tickcolor="#334155", zeroline=False,
+    t.layout.xaxis = dict(automargin=True, showgrid=False, linecolor="#334155", ticks="outside", tickcolor="#334155", zeroline=False,
                           color=MUTED)
-    t.layout.yaxis = dict(gridcolor=GRIDC, zeroline=False, linecolor="#334155", color=MUTED)
+    t.layout.yaxis = dict(automargin=True, gridcolor=GRIDC, zeroline=False, linecolor="#334155", color=MUTED)
     t.layout.polar = dict(bgcolor=SURFACE, radialaxis=dict(gridcolor=GRIDC, color=MUTED), angularaxis=dict(gridcolor=GRIDC, color=INK))
     t.data.scatter = [go.Scatter(line=dict(width=2))]
     pio.templates["fa"] = t
@@ -67,11 +70,54 @@ def insight(text, title="Interpretation", kind="info"):
         st.markdown(text)
 
 
+def _short(v, used):
+    if isinstance(v, str):
+        out = v
+        for full, code in SHORT.items():
+            if full in out:
+                out = out.replace(full, code)
+                used.add(full)
+        return out
+    return v
+
+
+def abbreviate(fig):
+    """Replace full bank names with short codes in trace names, category axes, point labels and hover text.
+    Returns the set of banks that were shortened (for the key under the chart)."""
+    used = set()
+    for tr in fig.data:
+        if getattr(tr, "name", None):
+            tr.name = _short(tr.name, used)
+        for attr in ("x", "y", "text", "hovertext", "theta"):
+            vals = getattr(tr, attr, None) if attr in tr else None
+            if vals is None or isinstance(vals, str):
+                if isinstance(vals, str):
+                    tr[attr] = _short(vals, used)
+                continue
+            try:
+                vals = list(vals)
+            except TypeError:
+                continue
+            if any(isinstance(v, str) and v in SHORT or (isinstance(v, str) and any(f in v for f in SHORT)) for v in vals):
+                tr[attr] = [_short(v, used) for v in vals]
+    for ann in fig.layout.annotations or []:
+        if ann.text and not ann.text.startswith("E"):
+            ann.text = _short(ann.text, used)
+    return used
+
+
+def bank_key(used):
+    if used:
+        st.caption("Key: " + " · ".join(f"**{SHORT[b]}** = {b}" for b in BANK_ORDER if b in used))
+
+
 def chart(fig, interpretation=None, title="Interpretation", key=None, kind="info", height=None):
-    """Full-width chart immediately followed by its interpretation."""
+    """Full-width chart (bank names shortened to codes, key underneath) immediately followed by its interpretation."""
     if height:
         fig.update_layout(height=height)
+    used = abbreviate(fig)
     st.plotly_chart(fig, width="stretch", theme=None, key=key)
+    bank_key(used)
     if interpretation:
         insight(interpretation, title=title, kind=kind)
 
