@@ -463,7 +463,7 @@ if page == "🏠 Home":
     event_legend(fig)
 
     team = "".join(f"<div class='h-mem'><div class='h-num'>{i:02d}</div>{n}</div>"
-                   for i, n in enumerate(["Preyansh Parashar", "Himesh Singhi", "Harshita Jain"], 1))
+                   for i, n in enumerate(["Harshita Jain", "Himesh Singhi", "Preyansh Parashar"], 1))
     st.markdown(f"""
     <div class='h-team'>
       <div class='box'><div class='fa-kicker'>Project contributors</div><h3>Project Team</h3>
