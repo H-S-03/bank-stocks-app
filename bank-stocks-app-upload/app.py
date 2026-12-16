@@ -301,11 +301,34 @@ def fmt_list(s, f="{:.1%}"):
 # ----------------------------------------------------------------------------------------------
 # Sidebar navigation (the cover page buttons set the same key)
 # ----------------------------------------------------------------------------------------------
-PAGES = ["🏠 Home", "Overview & data", "Bank selection (pick a bank)", "As-Is market view", "Portfolio optimisation",
-         "Portfolio analytics (stocks)", "Economic events", "Econometric analysis (ADF & ARDL)",
-         "Lag model (short vs long run)", "Profitability drivers (ROA / ROE / NIM)", "All class banks (14): peer comparison",
-         "Machine learning & fundamentals",
-         "Goal programming", "Algorithmic trading", "Scorecard & recommendation"]
+# Sidebar shows only: Home, the six modules in order (1 to 6) and the Scorecard. The other pages are still reachable from the
+# "More pages" buttons on Home; while one of them is open it appears in the sidebar just under its parent module.
+HOME = "🏠 Home"
+MAIN = ["Bank selection (pick a bank)", "Portfolio optimisation", "Econometric analysis (ADF & ARDL)",
+        "Machine learning & fundamentals", "Goal programming", "Algorithmic trading"]
+SCORECARD = "Scorecard & recommendation"
+EXTRA = {  # page -> module (or Home) it is shown under
+    "Overview & data": HOME,
+    "All class banks (14): peer comparison": "Bank selection (pick a bank)",
+    "As-Is market view": "Portfolio optimisation",
+    "Portfolio analytics (stocks)": "Portfolio optimisation",
+    "Economic events": "Econometric analysis (ADF & ARDL)",
+    "Lag model (short vs long run)": "Econometric analysis (ADF & ARDL)",
+    "Profitability drivers (ROA / ROE / NIM)": "Econometric analysis (ADF & ARDL)",
+}
+PAGES = [HOME] + MAIN + [SCORECARD] + list(EXTRA)          # every page the app can show
+_LABEL = {HOME: HOME, SCORECARD: SCORECARD}
+_LABEL.update({p_: f"{i}. {p_}" for i, p_ in enumerate(MAIN, 1)})
+_LABEL.update({p_: f"↳ {p_}" for p_ in EXTRA})
+
+
+def _sidebar_pages(cur):
+    opts = [HOME] + MAIN + [SCORECARD]
+    if cur in EXTRA:
+        opts.insert(opts.index(EXTRA[cur]) + 1, cur)
+    return opts
+
+
 if st.session_state.get("nav") not in PAGES:
     st.session_state["nav"] = PAGES[0]
 
@@ -314,7 +337,7 @@ def go_to(p):
     st.session_state["nav"] = p
 
 
-page = st.sidebar.radio("Go to", PAGES, key="nav")
+page = st.sidebar.radio("Go to", _sidebar_pages(st.session_state["nav"]), key="nav", format_func=lambda p_: _LABEL[p_])
 st.sidebar.markdown("---")
 st.sidebar.caption("Financial Analytics | SBM-NMIMS | Group 3")
 st.sidebar.markdown("**Group members**  \nHarshita Jain  \nHimesh Singhi  \nPreyansh Parashar")
@@ -424,14 +447,14 @@ if page == "🏠 Home":
     st.markdown("<div class='h-sec'><div class='fa-kicker'>Project overview</div><h2>One Financial Analytics Ecosystem.</h2>"
                 "<p>Six interconnected modules of financial analysis, research and decision support.</p></div>", unsafe_allow_html=True)
     MODULES = [
-        ("Portfolio Analysis", "Equal-weight, minimum-variance and max-Sharpe portfolios, efficient frontier, VaR/CVaR, "
-                               "out-of-sample check and benchmark metrics.", "Portfolio optimisation"),
         ("Bank Selection", "Pick one bank: price with event annotations, risk, lag model, algo results, portfolio weight, "
                            "fundamentals and scorecard rank.", "Bank selection (pick a bank)"),
-        ("Machine Learning", "Logistic regression vs decision tree vs random forest: ROC-AUC, precision-recall, sensitivity, "
-                             "specificity and Youden's index.", "Machine learning & fundamentals"),
+        ("Portfolio Analysis", "Equal-weight, minimum-variance and max-Sharpe portfolios, efficient frontier, VaR/CVaR, "
+                               "out-of-sample check and benchmark metrics.", "Portfolio optimisation"),
         ("Econometric Analysis", "ADF and KPSS stationarity tests, ARDL bounds test for cointegration, short-run and long-run "
                                  "relationships.", "Econometric analysis (ADF & ARDL)"),
+        ("Machine Learning", "Logistic regression vs decision tree vs random forest: ROC-AUC, precision-recall, sensitivity, "
+                             "specificity and Youden's index.", "Machine learning & fundamentals"),
         ("Goal Programming", "Predictive GP forecasts next-year ROA; prescriptive GP allocates across banks to meet return, "
                              "risk, NPA, capital and profitability goals.", "Goal programming"),
         ("Algorithmic Trading", "Live price monitor, MA/RSI/MACD/volume signals with buy-sell markers, back-test and benchmark "
