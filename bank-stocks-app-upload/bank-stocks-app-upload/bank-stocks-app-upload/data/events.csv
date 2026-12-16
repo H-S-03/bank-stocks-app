@@ -1,0 +1,20 @@
+Event,Announced,Reaction date,Category,Banks,Note,Source
+IL&FS default shock,2018-09-21,2018-09-21,Market shock,All,Carried over from the original app's event table (not re-verified),Original app
+Yes Bank moratorium,2020-03-05,2020-03-06,Banking sector,All,RBI moratorium announced in the evening of 5 Mar 2020; first market reaction 6 Mar,Original app
+COVID crash (lockdown),2020-03-23,2020-03-23,Market shock,All,Carried over from the original app's event table,Original app
+Budget: privatise two PSBs + IDBI sale,2021-02-01,2021-02-01,Policy,Bank of Maharashtra;Punjab and Sindh Bank;IDBI Bank,Union Budget 2021-22 announced privatisation of two public sector banks besides IDBI Bank,https://pib.gov.in/PressReleasePage.aspx?PRID=1693899
+COVID second-wave sell-off,2021-04-12,2021-04-12,Market shock,All,Sensex fell 1708 points (3.44%) on record COVID cases,https://www.businesstoday.in/markets/stocks/sensex-logs-second-biggest-fall-nifty-indusind-bank-bajaj-finance/story/436418.html
+Russia invades Ukraine,2022-02-24,2022-02-24,Global,All,Carried over from the original app's event table,Original app
+RBI off-cycle repo hike (+40 bp),2022-05-04,2022-05-04,Monetary policy,All,Off-cycle MPC meeting raised repo by 40 bp to 4.40%,https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=53728
+AU SFB 1:1 bonus (ex-date),2022-06-09,2022-06-09,Corporate action,AU Small Finance Bank,Price series already adjusted for the bonus (see README),README / Part B notebook
+IDBI strategic sale: EoI invited,2022-10-07,2022-10-10,Bank-specific,IDBI Bank,DIPAM invited EoIs on Fri 7 Oct 2022 (evening); stock rallied on Mon 10 Oct,https://www.business-standard.com/amp/article/finance/lic-centre-to-sell-60-7-stake-in-idbi-bank-invite-initial-bids-122100701156_1.html
+Adani-Hindenburg report,2023-01-24,2023-01-25,Market shock,All,Report published 24 Jan 2023; Indian market reaction from 25 Jan,https://www.thenewsminute.com/article/adani-group-accused-accounting-fraud-us-firm-company-denies-allegation-172455
+SVB collapse,2023-03-10,2023-03-13,Global,All,US bank failure on Fri 10 Mar 2023 (after Indian close); first Indian session 13 Mar,Original app
+AU SFB - Fincare merger announced,2023-10-29,2023-10-30,Bank-specific,AU Small Finance Bank,Board approved all-share amalgamation on Sun 29 Oct 2023,https://nsearchives.nseindia.com/corporate/AUBANK_30102023121619_Press_Release_Disclosure.pdf
+RBI approves AU-Fincare amalgamation,2024-03-04,2024-03-04,Bank-specific,AU Small Finance Bank,Effective 1 Apr 2024,https://website.rbi.org.in/web/rbi/-/press-releases/rbi-approves-fincare-small-finance-bank-ltd.-au-small-finance-bank-ltd.-amalgamation
+India general election result,2024-06-04,2024-06-04,Policy,All,Carried over from the original app's event table,Original app
+RBI first repo cut of cycle (-25 bp),2025-02-07,2025-02-07,Monetary policy,All,First of the cuts totalling 125 bp from Feb 2025,https://www.business-standard.com/finance/news/rbi-s-mpc-delivers-again-takes-2025-rate-cut-tally-to-125-basis-points-125120501302_1.html
+US reciprocal tariffs announced,2025-04-02,2025-04-03,Global,All,Announced 2 Apr 2025 (US time); first Indian session 3 Apr,Original app
+RBI cuts repo 50 bp + CRR 100 bp,2025-06-06,2025-06-06,Monetary policy,All,Repo cut to 5.50%; CRR cut to 3% in four tranches,https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=60604
+Blackstone to take 9.99% of Federal Bank,2025-10-24,2025-10-24,Bank-specific,Federal Bank,Rs 6196.5 crore via preferential warrants at Rs 227,https://www.outlookbusiness.com/corporate/blackstone-to-pick-up-999-in-federal-bank-for-6196-cr
+RBI cuts repo 25 bp to 5.25%,2025-12-05,2025-12-05,Monetary policy,All,Unanimous MPC decision,https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=61749
