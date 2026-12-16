@@ -301,34 +301,11 @@ def fmt_list(s, f="{:.1%}"):
 # ----------------------------------------------------------------------------------------------
 # Sidebar navigation (the cover page buttons set the same key)
 # ----------------------------------------------------------------------------------------------
-# Sidebar shows only: Home, the six modules in order (1 to 6) and the Scorecard. The other pages are still reachable from the
-# "More pages" buttons on Home; while one of them is open it appears in the sidebar just under its parent module.
-HOME = "🏠 Home"
-MAIN = ["Bank selection (pick a bank)", "Portfolio optimisation", "Econometric analysis (ADF & ARDL)",
-        "Machine learning & fundamentals", "Goal programming", "Algorithmic trading"]
-SCORECARD = "Scorecard & recommendation"
-EXTRA = {  # page -> module (or Home) it is shown under
-    "Overview & data": HOME,
-    "All class banks (14): peer comparison": "Bank selection (pick a bank)",
-    "As-Is market view": "Portfolio optimisation",
-    "Portfolio analytics (stocks)": "Portfolio optimisation",
-    "Economic events": "Econometric analysis (ADF & ARDL)",
-    "Lag model (short vs long run)": "Econometric analysis (ADF & ARDL)",
-    "Profitability drivers (ROA / ROE / NIM)": "Econometric analysis (ADF & ARDL)",
-}
-PAGES = [HOME] + MAIN + [SCORECARD] + list(EXTRA)          # every page the app can show
-_LABEL = {HOME: HOME, SCORECARD: SCORECARD}
-_LABEL.update({p_: f"{i}. {p_}" for i, p_ in enumerate(MAIN, 1)})
-_LABEL.update({p_: f"↳ {p_}" for p_ in EXTRA})
-
-
-def _sidebar_pages(cur):
-    opts = [HOME] + MAIN + [SCORECARD]
-    if cur in EXTRA:
-        opts.insert(opts.index(EXTRA[cur]) + 1, cur)
-    return opts
-
-
+PAGES = ["🏠 Home", "Overview & data", "Bank selection (pick a bank)", "As-Is market view", "Portfolio optimisation",
+         "Portfolio analytics (stocks)", "Economic events", "Econometric analysis (ADF & ARDL)",
+         "Lag model (short vs long run)", "Profitability drivers (ROA / ROE / NIM)", "All class banks (14): peer comparison",
+         "Machine learning & fundamentals",
+         "Goal programming", "Algorithmic trading", "Scorecard & recommendation"]
 if st.session_state.get("nav") not in PAGES:
     st.session_state["nav"] = PAGES[0]
 
@@ -337,7 +314,7 @@ def go_to(p):
     st.session_state["nav"] = p
 
 
-page = st.sidebar.radio("Go to", _sidebar_pages(st.session_state["nav"]), key="nav", format_func=lambda p_: _LABEL[p_])
+page = st.sidebar.radio("Go to", PAGES, key="nav")
 st.sidebar.markdown("---")
 st.sidebar.caption("Financial Analytics | SBM-NMIMS | Group 3")
 st.sidebar.markdown("**Group members**  \nHarshita Jain  \nHimesh Singhi  \nPreyansh Parashar")
